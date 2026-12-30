@@ -104,7 +104,8 @@ local function place(located,player)
     end
     local proposal=api.type.SimpleProposal.new()
     local adds,removes,objects={}, {}, {}
-    local placeholder=-1000000
+    -- Edge-object placeholders occupy the engine's edge-object ID range.
+    local placeholder=-400000000
     for _,entity in ipairs(order) do
         local comp=api.engine.getComponent(entity,api.type.ComponentType.BASE_EDGE)
         local owned=api.engine.getComponent(entity,api.type.ComponentType.PLAYER_OWNED)

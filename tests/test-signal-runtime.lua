@@ -20,6 +20,18 @@ runtime.guiHandleEvent(nil,nil,state,nil,nil,"builder.proposalApply",{{toAdd={{f
 assert(state.value and #state.value.jobs==1)
 for i=1,3 do runtime.guiUpdate(nil,nil,state) end
 assert(sent and #sent.streetProposal.edgeObjectsToAdd==#expected)
+local placeholders={}
+for _,segment in ipairs(sent.streetProposal.edgesToAdd) do
+    for _,object in ipairs(segment.comp.objects) do
+        if object[1]<0 then
+            assert(object[1]<=-400000000,"Invalid edge-object placeholder range")
+            placeholders[object[1]]=true
+        end
+    end
+end
+local placeholderCount=0
+for _ in pairs(placeholders) do placeholderCount=placeholderCount+1 end
+assert(placeholderCount==#expected)
 local oneWay=0
 for _,object in ipairs(sent.streetProposal.edgeObjectsToAdd) do
     assert(object.model=="::/infrastructure/signal/signal_path_c.con")

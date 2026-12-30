@@ -1,4 +1,4 @@
-# Mixed Station Builder (v0.4.2)
+# Mixed Station Builder (v0.4.3)
 
 A Transport Fever 3 mod that places a configurable native station and its railway approaches together. The station uses the native modular construction menu. New approach tracks are emitted as ordinary editable track pieces, including when signals are disabled. Editing or removing a station may affect nearby approach tracks; game verification is pending.
 
