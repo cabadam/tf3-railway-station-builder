@@ -1,4 +1,4 @@
-# Mixed Station Builder (v0.4.4)
+# Mixed Station Builder (v0.4.5)
 
 A Transport Fever 3 mod that places a configurable native station and its railway approaches together. The station uses the native modular construction menu. New approach tracks are emitted as ordinary editable track pieces, including when signals are disabled. Editing or removing a station may affect nearby approach tracks; game verification is pending.
 
@@ -15,6 +15,10 @@ The length menu contains every 40 m increment from 40 m to 480 m, including all 
 - **Compact:** a converging fan that combines lateral alignment with successive branch merges, and tighter quarter-turns for 90° approaches. If more external tracks than terminals require a reverse fan, compact uses shorter conventional switch geometry for that case.
 
 Both shapes can be used with any fan style. The wide default station uses the converging layout to avoid the previous long staged fan. Longer track edges are divided into shorter pieces with continuous tangents.
+
+The planner also tries a layout with one extra cargo terminal in each category.
+When the real platform tracks align with that layout, it removes the unused
+branch and uses the shorter connected fan. Other layouts retain their own fan.
 
 ### Signals
 
@@ -42,6 +46,10 @@ To run the standalone Lua tests after building:
 npm install
 npm test
 ```
+
+For the extended fan-size sweep, run `npm run test:fan-monotonicity`. It checks
+whether adding one cargo terminal ever shortens the fan. This stricter check
+currently reports violations and is separate from the normal test suite.
 
 Tests cover module counts, native slot generation, separate free-track geometry, signal-independent footprints, terrain grade constraints and mocked native track and signal proposals. Actual game placement and routing must be verified in Transport Fever 3.
 

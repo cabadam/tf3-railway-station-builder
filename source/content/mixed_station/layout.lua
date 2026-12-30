@@ -8,7 +8,7 @@ end
 local function count(params, kind)
     return math.max(0, math.min(4, (params["ms_" .. kind] or (kind == "passenger" and 2 or 3)) - 1))
 end
-function layout.create(params)
+function layout.create(params,geometryOnly)
     local columns, terminals = {}, {}
     local cursor = 0
     local function platform(kind)
@@ -61,6 +61,9 @@ function layout.create(params)
     if type(params.ms_length_m)=="number" and params.ms_length_m>=40 and params.ms_length_m<=1960 and params.ms_length_m%40==0 then length=params.ms_length_m/40 end
     local first = -math.floor((length-1)/2)
     local last = first + length - 1
+    if geometryOnly then
+        return {columns=columns,terminals=terminals,first=first,last=last,trackResource=trackResource,wire=wire}
+    end
     for _, column in ipairs(columns) do
         for j = first, last do
             local offset = 1000*column.i + 10*j

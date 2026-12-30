@@ -296,7 +296,7 @@ local function turn(list,x,y,sign,radius)
         edge(list,pos(i*delta),pos((i+1)*delta),tangent(i*delta),tangent((i+1)*delta))
     end
 end
-function approaches.build(params,plan,ends)
+local function buildRaw(params,plan,ends)
     local style=settings(params)
     local list=newList(plan.trackResource)
     local signals={}
@@ -349,13 +349,12 @@ function approaches.build(params,plan,ends)
             if #cargo>0 and #passenger>0 then passengerSide=passenger[1]<cargo[1] and -1 or 1 end
             local cargoCount=math.max(1,math.min(4,params.ms_lines or 1))
             local passengerCount=math.max(1,math.min(4,params.ms_passenger_lines or 1))
-            local groups
-            if style.compact or #cargo>8 or #passenger>8 then
-                local services={}
-                if #cargo>0 then services[#services+1]={coordinates=cargo,wanted=cargoCount} end
-                if #passenger>0 then services[#services+1]={coordinates=passenger,wanted=passengerCount} end
-                groups=convergingFans(list,services,world,style)
-            end
+            -- Use the same fan planner as terminal counts change. Switching
+            -- algorithms at a terminal-count threshold can lengthen smaller stations.
+            local services={}
+            if #cargo>0 then services[#services+1]={coordinates=cargo,wanted=cargoCount} end
+            if #passenger>0 then services[#services+1]={coordinates=passenger,wanted=passengerCount} end
+            local groups=convergingFans(list,services,world,style)
             if not groups then
                 groups={}
                 local cargoFan=connectFan(list,cargo,cargoCount,world,along,style,passengerSide and -passengerSide)
@@ -382,6 +381,122 @@ local function planEnds(plan)
         end
     end
     return ends
+end
+local function pointKey(p)
+    return string.format("%.3f,%.3f",p[1],p[2])
+end
+local function endKey(p)
+    return pointKey({p.x,p.y})..(p.passenger and ":p" or ":c")
+end
+local function matchingEnds(actual,expected)
+    local keys={}
+    for _,sign in ipairs({-1,1}) do
+        for _,p in ipairs(expected[sign]) do keys[endKey(p)]=true end
+        for _,p in ipairs(actual[sign]) do
+            if not keys[endKey(p)] then return nil end
+            keys[endKey(p)]=nil
+        end
+    end
+    return keys
+end
+-- Remove each unused platform's branch back to its first junction.
+local function pruneFan(list,signals,extraEnds)
+    local adjacent,removed={},{}
+    for i=1,#list.edges,2 do
+        local a,b=pointKey(list.edges[i][1]),pointKey(list.edges[i+1][1])
+        adjacent[a]=adjacent[a] or {}; adjacent[b]=adjacent[b] or {}
+        adjacent[a][#adjacent[a]+1]={edge=i,other=b}
+        adjacent[b][#adjacent[b]+1]={edge=i,other=a}
+    end
+    local function live(key)
+        local result={}
+        for _,e in ipairs(adjacent[key] or {}) do
+            if not removed[e.edge] then result[#result+1]=e end
+        end
+        return result
+    end
+    local omitSignals={}
+    for _,p in ipairs(extraEnds) do
+        local key=pointKey({p.x,p.y})
+        if #live(key)~=1 then return end
+        while true do
+            local edges=live(key)
+            if #edges~=1 then return end
+            removed[edges[1].edge]=true
+            key=edges[1].other
+            local degree=#live(key)
+            if degree>=2 then break end
+            if degree==0 then return end
+        end
+        omitSignals[pointKey({p.x,p.y+(p.y<0 and -2 or 2)})]=true
+    end
+    local edges,indices={},{}
+    for i=1,#list.edges,2 do
+        if not removed[i] then
+            for j=i,i+1 do
+                edges[#edges+1]=list.edges[j]
+                indices[pointKey(list.edges[j][1])]=#edges-1
+            end
+        end
+    end
+    local snaps={}
+    for _,index in ipairs(list.snapNodes) do
+        local key=pointKey(list.edges[index+1][1])
+        if not indices[key] then return end
+        snaps[#snaps+1]=indices[key]
+    end
+    local kept={}
+    for _,s in ipairs(signals) do
+        if s.kind~="platform" or not omitSignals[pointKey(s.position)] then kept[#kept+1]=s end
+    end
+    list.edges=edges; list.snapNodes=snaps
+    if list.freeNodes then
+        list.freeNodes={}
+        for i=1,#edges do list.freeNodes[i]=i-1 end
+    end
+    return list,kept
+end
+function approaches.build(params,plan,ends)
+    local best,signals=buildRaw(params,plan,ends)
+    if not matchingEnds(ends,planEnds(plan)) or not matchingEnds(planEnds(plan),ends) then return best,signals end
+    local function extent(list)
+        local maximum=0
+        local axis=params.ms_turn==2 and 1 or 2
+        for _,node in ipairs(list.edges) do maximum=math.max(maximum,math.abs(node[1][axis])) end
+        return maximum
+    end
+    local bestLength=extent(best)
+    -- Try a single extra terminal in each existing cargo category. Only reuse
+    -- layouts whose retained track ends exactly match the actual station.
+    for _,key in ipairs({"ms_universal","ms_goods","ms_bulk","ms_liquid","ms_flatbed"}) do
+        local count=params[key] or (key=="ms_universal" and 3 or 3)
+        if count>=1 and count<5 then
+            local virtualParams={}
+            for k,v in pairs(params) do virtualParams[k]=v end
+            virtualParams[key]=count+1
+            local virtual=layout.create(virtualParams,true)
+            if virtual then
+                local virtualEnds=planEnds(virtual)
+                local missing=matchingEnds(ends,virtualEnds)
+                if missing then
+                    local extra={}
+                    for _,sign in ipairs({-1,1}) do
+                        for _,p in ipairs(virtualEnds[sign]) do
+                            if missing[endKey(p)] then extra[#extra+1]=p end
+                        end
+                    end
+                    if #extra==2 then
+                        local candidate,cs=buildRaw(virtualParams,virtual,virtualEnds)
+                        candidate,cs=pruneFan(candidate,cs,extra)
+                        if candidate and extent(candidate)<bestLength-0.01 then
+                            best,signals,bestLength=candidate,cs,extent(candidate)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return best,signals
 end
 function approaches.terrainPlan(params)
     local plan=layout.create(params)

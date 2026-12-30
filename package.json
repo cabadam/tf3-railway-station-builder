@@ -1,9 +1,10 @@
 {
   "name": "mixed-station-builder",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "private": true,
   "scripts": {
-    "test": "node tests/check.js && node tests/native-check.js"
+    "test": "node tests/check.js && node tests/native-check.js",
+    "test:fan-monotonicity": "node tests/check-fan-monotonicity.js"
   },
   "devDependencies": {
     "fengari": "0.1.5"
