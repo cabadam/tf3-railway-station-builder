@@ -1,1 +1,11 @@
-{"name":"mixed-station-builder","version":"0.4.0","private":true,"scripts":{"test":"node tests/check.js && node tests/native-check.js"},"devDependencies":{"fengari":"0.1.5"}}
+{
+  "name": "mixed-station-builder",
+  "version": "0.4.1",
+  "private": true,
+  "scripts": {
+    "test": "node tests/check.js && node tests/native-check.js"
+  },
+  "devDependencies": {
+    "fengari": "0.1.5"
+  }
+}

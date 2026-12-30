@@ -27,3 +27,6 @@ run(fs.readFileSync('tests/test-v4.lua','utf8'));
 run(fs.readFileSync(root+'template.script.lua','utf8'));
 run(fs.readFileSync('tests/test-composite.lua','utf8'));
 
+run('package.preload["cabad_mixed_station::/mixed_station/menu.lua"]=function() return menu end');
+run(fs.readFileSync(root+'mixed_station.con.lua','utf8'));
+run('local d=data(); assert(#d.constructionTemplates==1 and d.constructionTemplates[1].type=="DYNAMIC" and d.createTemplateScript.fileName=="template.script@createTemplateFn"); print("Verified legacy single-construction hover/menu descriptor")');

@@ -6,17 +6,6 @@ function data()
             local plan=layout.create(params)
             return plan and plan.modules or {}
         end,
-        createCompositeFn = function(_,params)
-            local plan=layout.create(params)
-            if not plan then return {constructions={}} end
-            local stationParams={}
-            for k,v in pairs(params) do stationParams[k]=v end
-            stationParams.ms_separate_approaches=true
-            return {constructions={
-                {constructionFileName="cabad_mixed_station::/mixed_station/mixed_station.con",modules=plan.modules,params=stationParams},
-                {constructionFileName="cabad_mixed_station::/mixed_station/approach_tracks.con",modules={},params=params},
-            }}
-        end,
         updateApproachFn = function(_,params)
             local plan=layout.create(params)
             if not plan then return {models={},edgeLists={},cost=0} end
@@ -25,3 +14,4 @@ function data()
         end,
     }
 end
+

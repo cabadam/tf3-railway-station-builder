@@ -43,7 +43,8 @@ return function()
         description = description, availability = { yearFrom = 0, yearTo = 0 }, order = 4900,
         configureLayerScript = layer, configureHudIconsScript = hud, params = params,
         menuCategory = { categories = {{ category = "rail_buildings", order = 4900 }} },
-        createTemplateScript = { fileName = "cabad_mixed_station::/mixed_station/template.script@createCompositeFn", params = {} },
+        
     }
 end
+
 

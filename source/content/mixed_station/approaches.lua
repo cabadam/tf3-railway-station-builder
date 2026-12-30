@@ -430,12 +430,17 @@ function approaches.add(result,params)
         list.snapNodes=keep
     end
     local list=approaches.build(params,plan,ends)
+    if params.ms_length_m then
+        list.freeNodes={}
+        for i=1,#list.edges do list.freeNodes[i]=i-1 end
+    end
     if #list.edges>0 then
         result.edgeLists[#result.edgeLists+1]=list
         result.edgeListHasCatenary[#result.edgeLists]=plan.wire
     end
 end
 return approaches
+
 
 
 

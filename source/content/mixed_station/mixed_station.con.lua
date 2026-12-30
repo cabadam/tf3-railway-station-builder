@@ -1,10 +1,19 @@
+local menu = require "cabad_mixed_station::/mixed_station/menu.lua"
 function data()
-    -- Stable resource name retained for existing saves and station configuration.
+    local definition = menu()
+    -- The native construction menu can calculate a preview from a single modular station.
+    -- Approach tracks are returned as free nodes by the station's update script.
     return {
         namePrefix = _("{townName} Station"), subConstructionNamePrefix = "{constructionName}",
-        description={name=_("Mixed Station Builder"),description=_("Configurable mixed railway station."),
-            icon="::/stations/rail/modular_station/station_cargo.tga"},
-        availability={yearFrom=0,yearTo=0},order=4900,
-        updateScript={fileName="native_station.script@updateFn",params={}},
+        description = definition.description, availability = definition.availability, order = definition.order,
+        configureLayerScript = definition.configureLayerScript,
+        configureHudIconsScript = definition.configureHudIconsScript,
+        constructionTemplates = {{
+            type = "DYNAMIC", description = definition.description, availability = definition.availability,
+            data = { params = definition.params }, configureLayerScript = definition.configureLayerScript,
+            configureHudIconsScript = definition.configureHudIconsScript, menuCategory = definition.menuCategory,
+        }},
+        createTemplateScript = { fileName = "template.script@createTemplateFn", params = {} },
+        updateScript = { fileName = "native_station.script@updateFn", params = {} },
     }
 end
