@@ -10,6 +10,7 @@ for(const name of fs.readdirSync(root).filter(n=>n.endsWith('.lua'))){
 function run(source){const s=lauxlib.luaL_dostring(L,to_luastring(source)); if(s!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)));}
 run('package.preload["cabad_mixed_station::/mixed_station/layout.lua"]=function() '+fs.readFileSync(root+'layout.lua','utf8')+' end');
 run('package.preload["cabad_mixed_station::/mixed_station/approaches.lua"]=function() '+fs.readFileSync(root+'approaches.lua','utf8')+' end');
+run('package.preload["cabad_mixed_station::/mixed_station/terrain_approaches.lua"]=function() '+fs.readFileSync(root+'terrain_approaches.lua','utf8')+' end');
 run(fs.readFileSync('tests/test-layout.lua','utf8'));
 
 run('package.preload["cabad_mixed_station::/mixed_station/resources.lua"]=function() '+fs.readFileSync(root+'resources.lua','utf8')+' end');
@@ -20,6 +21,7 @@ run(fs.readFileSync('tests/test-v2.lua','utf8'));
 run(fs.readFileSync('tests/test-v3.lua','utf8'));
 run(fs.readFileSync(root+'signal_runtime.script.lua','utf8'));
 run(fs.readFileSync('tests/test-signal-runtime.lua','utf8'));
+run(fs.readFileSync('tests/test-signal-terrain.lua','utf8'));
 
 
 run('package.preload["cabad_mixed_station::/mixed_station/length_options.lua"]=function() '+fs.readFileSync(root+'length_options.lua','utf8')+' end');

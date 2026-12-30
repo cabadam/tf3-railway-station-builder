@@ -23,6 +23,8 @@ return function()
         dropdown("ms_lines", "Mainline tracks", { "1 track", "2 tracks", "3 tracks", "4 tracks" }, 1, "approaches", "Number of shared or cargo rail connections at each end of the station."),
         dropdown("ms_dedicated", "Passenger line", { _("Shared"), _("Dedicated") }, 2, "approaches", "Use the mainline tracks or a physically separate passenger rail connection."),
         dropdown("ms_passenger_lines", "Passenger tracks", { "1 track", "2 tracks", "3 tracks", "4 tracks" }, 1, "approaches", "Number of separate passenger rail connections at each end; applies when Passenger line is Dedicated."),
+        { key="ms_follow_terrain",name=_("Follow terrain"),values={_("No"),_("Yes")},defaultIndex=1,group="approaches",uiType="CheckBox",tooltip=_("Build approach tracks after station placement, following the ground within railway slope limits. Only the station is shown in preview.") },
+        dropdown("ms_runout", "Mainline extension", { _("Standard (35 m)"), _("Platform length clearance") }, 1, "approaches", "Optional extra clearance beyond the fan for long trains stopped at an outbound signal. Applies regardless of signal placement."),
         dropdown("ms_fan", "Fan geometry", { _("Speed efficient"), _("Balanced"), _("Compact") }, 1, "approaches", "Speed efficient uses gentler curves; Balanced uses shorter runs; Compact uses a converging fan and tighter bends."),
         dropdown("ms_signals", "Signal placement", { _("None"), _("Approaches"), _("Approaches + platform exits"), _("Platform exits only") }, 1, "signals", "Path signals guard the fan from the approaches and optionally the individual platform exits. All approach tracks are editable."),
         dropdown("ms_signal_direction", "Mainline signal type", { _("Two-way"), _("One-way") }, 2, "signals", "One-way enforces travel direction on mainline tracks. Platform exit signals remain two-way."),
@@ -46,5 +48,3 @@ return function()
         
     }
 end
-
-

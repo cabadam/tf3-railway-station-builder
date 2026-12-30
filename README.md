@@ -1,4 +1,4 @@
-# Mixed Station Builder (v0.4.1)
+# Mixed Station Builder (v0.4.2)
 
 A Transport Fever 3 mod that places a configurable native station and its railway approaches together. The station uses the native modular construction menu. New approach tracks are emitted as ordinary editable track pieces, including when signals are disabled. Editing or removing a station may affect nearby approach tracks; game verification is pending.
 
@@ -18,7 +18,11 @@ Both shapes can be used with any fan style. The wide default station uses the co
 
 ### Signals
 
-Select None, Approaches, Approaches + platform exits, or Platform exits only. Approaches are signaled before the fan; platform exit signals face departing trains and are two-way so alternative platforms remain reachable. One-way mainline signals enforce traffic direction; outgoing signals have a platform-length runout after the last switch. Signals are added as native edge objects after placement, and can be edited or removed normally. The signal script does not rerun for ordinary edits to a station built with independent approaches.
+Select None, Approaches, Approaches + platform exits, or Platform exits only. Approaches are signaled before the fan; platform exit signals face departing trains and are two-way so alternative platforms remain reachable. One-way mainline signals enforce traffic direction. Signal selection leaves the track layout unchanged. Use Mainline extension to choose a standard 35 m tail or platform-length clearance beyond the fan. Signals are added as native edge objects after placement, and can be edited or removed normally. The signal script does not rerun for ordinary edits to a station built with independent approaches.
+
+### Terrain
+
+Check **Follow terrain** to build editable approach tracks after placing the station. The approach elevations follow the ground where possible, subject to a grade limit and the station's fixed elevation. Earthworks may still be needed on steep terrain. The placement preview shows the station only in this mode. With the checkbox off, the full native approach preview remains available. If the game rejects a post-placement proposal, the station remains in place and the failure is logged in the game's stdout log.
 
 TF3 uses path-based reservations. [Official railway signals manual](https://wiki.transportfever3.com/doku.php?id=gamemanual:infrastructure:railwaysignals) and [Urban Games development blog](https://www.transportfever3.com/news/dev-blog-episode-5-highlights/).
 
@@ -39,7 +43,7 @@ npm install
 npm test
 ```
 
-Tests cover module counts, native slot generation, separate free-track geometry, signal placement calculations and a mocked native game signal command. Actual game placement and routing must be verified in Transport Fever 3.
+Tests cover module counts, native slot generation, separate free-track geometry, signal-independent footprints, terrain grade constraints and mocked native track and signal proposals. Actual game placement and routing must be verified in Transport Fever 3.
 
 Existing stations retain their original construction resource. Revision 0.4.1 restores the native modular construction menu after the v0.4 composite menu caused a repeatable crash during hover preview. New stations emit editable approach rails through the native construction.
 

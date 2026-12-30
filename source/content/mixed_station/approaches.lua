@@ -268,7 +268,7 @@ local function finish(list,groups,world,along,style,params,sign,curved,platformL
     local mode=params.ms_signals or 1
     local mainlineSignals=mode==2 or mode==3
     local oneWay=params.ms_signal_direction~=1
-    local length=mainlineSignals and oneWay and math.max(35,platformLength+20) or 35
+    local length=params.ms_runout==2 and math.max(35,platformLength+20) or 35
     if mainlineSignals then
         for _,group in ipairs(groups) do
             local count=#group.lines
@@ -277,8 +277,8 @@ local function finish(list,groups,world,along,style,params,sign,curved,platformL
                 local outgoing=(rank>math.floor(count/2))==(sign==1)
                 if params.ms_signal_side==2 then outgoing=not outgoing end
                 if oneWay and outgoing then
-                    -- A train waiting here can clear every preceding switch completely.
-                    signal(signals,world(line.x,depth+platformLength+10),along(1),true,"departure")
+                    -- Full clearance is optional; signal selection itself does not change the footprint.
+                    signal(signals,world(line.x,depth+length-5),along(1),true,"departure")
                 else
                     signal(signals,world(line.x,depth+10),along(-1),oneWay,"entry")
                 end
@@ -320,7 +320,8 @@ function approaches.build(params,plan,ends)
                 baseY=math.max(baseY,sign*node.y)
                 maxX=math.max(maxX,node.x)
             end
-            if platformSignals then baseY=baseY+25 end
+            -- Keep a short, constant lead before the first switch for platform exit signals.
+            baseY=baseY+12
             local curved=params.ms_turn==2
             local bendX=maxX+style.bendRadius
             local function world(lat,depth)
@@ -335,7 +336,7 @@ function approaches.build(params,plan,ends)
                 straight(list,point(node.x,node.y),point(node.x,sign*baseY))
                 if platformSignals then
                     -- Two-way path signal facing out of the platform, before any turn or switch.
-                    signal(signals,point(node.x,node.y+sign*8),point(0,sign),false,"platform")
+                    signal(signals,point(node.x,node.y+sign*5),point(0,sign),false,"platform")
                 end
                 local lateral=node.x
                 if curved then
@@ -384,6 +385,13 @@ local function planEnds(plan)
     end
     return ends
 end
+function approaches.terrainPlan(params)
+    local plan=layout.create(params)
+    if not plan then return end
+    local ends=planEnds(plan)
+    local list,signals=approaches.build(params,plan,ends)
+    return {list=list,signals=signals,ends=ends}
+end
 function approaches.signalPlan(params)
     local plan=layout.create(params)
     if not plan then return {} end
@@ -408,6 +416,7 @@ function approaches.buildSeparate(params,plan)
     return list
 end
 function approaches.add(result,params)
+    if params.ms_follow_terrain==2 then return end
     local plan=layout.create(params)
     if not plan then return end
     local ends={[-1]={},[1]={}}
@@ -440,8 +449,3 @@ function approaches.add(result,params)
     end
 end
 return approaches
-
-
-
-
-
