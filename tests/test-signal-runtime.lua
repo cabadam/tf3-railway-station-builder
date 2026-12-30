@@ -37,6 +37,6 @@ for _,object in ipairs(sent.streetProposal.edgeObjectsToAdd) do
     assert(object.model=="::/infrastructure/signal/signal_path_c.con")
     if object.oneWay then oneWay=oneWay+1 end
 end
-assert(oneWay==8)
+assert(oneWay==4)
 assert(#state.value.jobs==0)
 print("Verified signal event queue, native command payload, and one-way flags with a mocked TF3 API")

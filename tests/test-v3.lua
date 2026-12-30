@@ -27,7 +27,14 @@ for turn=1,2 do for lines=1,4 do for passenger=1,4 do for fan=1,2 do for mode=1,
     local signals=approaches.signalPlan(params)
     local mainline=mode==2 or mode==3
     local exit=mode==3 or mode==4
-    assert(#signals==(mainline and 2*(lines+passenger) or 0)+(exit and 2*#plan.terminals or 0))
+    local platformCount,oneWayPlatforms=0,0
+    for _,terminal in ipairs(plan.terminals) do
+        local tracks=terminal.kind=="passenger" and passenger or lines
+        if direction==2 and tracks==1 then
+            platformCount=platformCount+1; oneWayPlatforms=oneWayPlatforms+1
+        else platformCount=platformCount+2 end
+    end
+    assert(#signals==(mainline and (direction==2 and lines+passenger or 2*(lines+passenger)) or 0)+(exit and platformCount or 0))
     assert(#list.snapNodes==2*(lines+passenger))
     assert((list.freeNodes~=nil)==(#signals>0))
     if list.freeNodes then assert(#list.freeNodes==#list.edges) end
@@ -35,11 +42,11 @@ for turn=1,2 do for lines=1,4 do for passenger=1,4 do for fan=1,2 do for mode=1,
     for i=1,#list.edges,2 do
         for j=i,i+1 do local k=key(list.edges[j][1]); degree[k]=(degree[k] or 0)+1; assert(degree[k]<=3) end
     end
-    local entries,outgoing,platform=0,0,0
+    local entries,outgoing,platform,platformOneWay=0,0,0,0
     for _,s in ipairs(signals) do
         if s.kind=="entry" then entries=entries+1; assert(s.oneWay==(direction==2))
         elseif s.kind=="departure" then outgoing=outgoing+1; assert(s.oneWay and direction==2)
-        else platform=platform+1; assert(not s.oneWay) end
+        else platform=platform+1; if s.oneWay then platformOneWay=platformOneWay+1 end end
         -- Each proposed signal lies strictly on a straight edge and faces along the track.
         local found=false
         for j=1,#list.edges,2 do
@@ -55,8 +62,9 @@ for turn=1,2 do for lines=1,4 do for passenger=1,4 do for fan=1,2 do for mode=1,
         end
         assert(found,"Signal not on a straight segment: "..s.kind)
     end
-    if mainline and direction==2 then assert(entries==lines+passenger and outgoing==entries) else assert(outgoing==0) end
-    if exit then assert(platform==2*#plan.terminals) end
+    assert(outgoing==0)
+    if mainline then assert(entries==(direction==2 and lines+passenger or 2*(lines+passenger))) end
+    if exit then assert(platform==platformCount and platformOneWay==oneWayPlatforms) end
     cases=cases+1
 end end end end end end
 for shape=1,2 do

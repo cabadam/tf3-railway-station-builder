@@ -12,13 +12,15 @@ local function geometry(list)
 end
 for turn=1,2 do for fan=1,3 do for runout=1,2 do
     local params={year=2020,ms_turn=turn,ms_fan=fan,ms_runout=runout,ms_lines=2,ms_passenger_lines=2,ms_dedicated=2,ms_universal=1,ms_length_m=240}
-    local reference
-    for mode=1,4 do for direction=1,2 do
+    for direction=1,2 do
+      local reference
+      for mode=1,4 do
         params.ms_signals=mode; params.ms_signal_direction=direction
         local plan=assert(approaches.terrainPlan(params))
         local shape=geometry(plan.list)
         if reference then assert(reference==shape,"Signals changed the approach footprint") else reference=shape end
-    end end
+      end
+    end
     local graph=assert(terrain.prepare(params,transform))
     local anchors,count={},0
     for i,n in ipairs(graph.nodes) do

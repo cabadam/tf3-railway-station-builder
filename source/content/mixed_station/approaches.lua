@@ -28,13 +28,14 @@ local function straight(list,a,b)
     if length < 0.01 then return end
     return edge(list,a,b,point(dx,dy),point(dx,dy))
 end
-local function tail(list,world,x,depth,length)
-    local count=math.ceil(length/120)
-    local endpoint
-    for i=1,count do
-        endpoint=straight(list,world(x,depth+(i-1)*length/count),world(x,depth+i*length/count))
+local function snapAt(list,p)
+    for i=#list.edges,1,-1 do
+        local q=list.edges[i][1]
+        if math.abs(q[1]-p[1])+math.abs(q[2]-p[2])<0.01 then
+            list.snapNodes[#list.snapNodes+1]=i-1
+            return
+        end
     end
-    return endpoint
 end
 local function newList(resource)
     return {type="TRACK",params={type=resource},edges={},snapNodes={},tag2nodes={},alignTerrain=true}
@@ -268,26 +269,24 @@ local function finish(list,groups,world,along,style,params,sign,curved,platformL
     local mode=params.ms_signals or 1
     local mainlineSignals=mode==2 or mode==3
     local oneWay=params.ms_signal_direction~=1
-    local length=params.ms_runout==2 and math.max(35,platformLength+20) or 35
-    if mainlineSignals then
-        for _,group in ipairs(groups) do
-            local count=#group.lines
-            for i,line in ipairs(group.lines) do
-                local rank=curved and count-i+1 or i
-                local outgoing=(rank>math.floor(count/2))==(sign==1)
-                if params.ms_signal_side==2 then outgoing=not outgoing end
-                if oneWay and outgoing then
-                    -- Full clearance is optional; signal selection itself does not change the footprint.
-                    signal(signals,world(line.x,depth+length-5),along(1),true,"departure")
-                else
-                    signal(signals,world(line.x,depth+10),along(-1),oneWay,"entry")
+    for _,group in ipairs(groups) do
+        local count=#group.lines
+        for i,line in ipairs(group.lines) do
+            local rank=curved and count-i+1 or i
+            local outgoing=(rank>math.floor(count/2))==(sign==1)
+            if params.ms_signal_side==2 then outgoing=not outgoing end
+            -- An inbound signal needs a short straight before the first switch.
+            -- Outbound tracks end at the fan, ready to snap to the player's line.
+            if oneWay and outgoing then
+                snapAt(list,world(line.x,depth))
+            else
+                local endpoint=straight(list,world(line.x,depth),world(line.x,depth+12))
+                list.snapNodes[#list.snapNodes+1]=endpoint
+                if mainlineSignals then
+                    signal(signals,world(line.x,depth+6),along(-1),oneWay,"entry")
                 end
             end
         end
-    end
-    for _,line in ipairs(roots) do
-        local endpoint=tail(list,world,line.x,depth,length)
-        list.snapNodes[#list.snapNodes+1]=endpoint
     end
 end
 local function turn(list,x,y,sign,radius)
@@ -334,9 +333,15 @@ function approaches.build(params,plan,ends)
             end
             for _,node in ipairs(nodes) do
                 straight(list,point(node.x,node.y),point(node.x,sign*baseY))
-                if platformSignals then
-                    -- Two-way path signal facing out of the platform, before any turn or switch.
-                    signal(signals,point(node.x,node.y+sign*5),point(0,sign),false,"platform")
+                local oneWay=params.ms_signal_direction~=1
+                local serviceTracks=dedicated and node.passenger and (params.ms_passenger_lines or 1) or (params.ms_lines or 1)
+                -- Multiple mainlines can carry departures at both ends. Keep platform
+                -- signals two-way so trains can enter from either end of the platform.
+                local bidirectional=not oneWay or serviceTracks>1
+                local outgoing=(sign==1)
+                if params.ms_signal_side==2 then outgoing=not outgoing end
+                if platformSignals and (bidirectional or outgoing) then
+                    signal(signals,point(node.x,node.y+sign*2),point(0,sign),not bidirectional,"platform")
                 end
                 local lateral=node.x
                 if curved then

@@ -1,10 +1,10 @@
-# Mixed Station Builder (v0.4.3)
+# Mixed Station Builder (v0.4.4)
 
 A Transport Fever 3 mod that places a configurable native station and its railway approaches together. The station uses the native modular construction menu. New approach tracks are emitted as ordinary editable track pieces, including when signals are disabled. Editing or removing a station may affect nearby approach tracks; game verification is pending.
 
 ## In game
 
-Enable **Mixed Station Builder** in your mod list and select it under Railway > Buildings. Configure 0–4 terminals for each passenger/cargo category, the platform length, and 1–4 mainline tracks per end. Passenger trains can have shared or dedicated mainline tracks. The station uses the game's native location-based naming.
+Enable **Mixed Station Builder** in your mod list and select it under Railway > Buildings. Configure 0–4 terminals for each passenger/cargo category and the platform length. Set 1–4 physical cargo/shared tracks per end. Passengers can share those tracks or use 1–4 dedicated tracks per end. The station uses the game's native location-based naming.
 
 The length menu contains every 40 m increment from 40 m to 480 m, including all the lengths offered by the installed Bigger Trainstations mod. At game load it also reads the active built-in modular station's length settings, merging additional valid choices up to 1,960 m when that resource is available. The native grid is extended to support those rows. Saved stations from earlier mod versions keep their original length indices.
 
@@ -18,7 +18,7 @@ Both shapes can be used with any fan style. The wide default station uses the co
 
 ### Signals
 
-Select None, Approaches, Approaches + platform exits, or Platform exits only. Approaches are signaled before the fan; platform exit signals face departing trains and are two-way so alternative platforms remain reachable. One-way mainline signals enforce traffic direction. Signal selection leaves the track layout unchanged. Use Mainline extension to choose a standard 35 m tail or platform-length clearance beyond the fan. Signals are added as native edge objects after placement, and can be edited or removed normally. The signal script does not rerun for ordinary edits to a station built with independent approaches.
+Select None, Approaches, Approaches + platform exits, or Platform exits only. Approach signals sit on a short 12 m lead before the fan. Outbound tracks end at the fan. Platform exit signals sit 2 m beyond the platform on the outgoing side. With multiple mainlines, one-way traffic is distributed across the tracks and two-way platform signals allow access from both ends. Two-way operation retains an approach lead at each end. No signals are added inside the fan. Signals are added as native edge objects after placement, and can be edited or removed normally. The signal script does not rerun for ordinary edits to a station built with independent approaches.
 
 ### Terrain
 
