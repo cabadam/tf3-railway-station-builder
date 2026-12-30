@@ -1,4 +1,4 @@
-# Mixed Station Builder (v0.4.5)
+# Mixed Station Builder (v0.4.8)
 
 A Transport Fever 3 mod that places a configurable native station and its railway approaches together. The station uses the native modular construction menu. New approach tracks are emitted as ordinary editable track pieces, including when signals are disabled. Editing or removing a station may affect nearby approach tracks; game verification is pending.
 
@@ -26,7 +26,7 @@ Select None, Approaches, Approaches + platform exits, or Platform exits only. Ap
 
 ### Terrain
 
-Check **Follow terrain** to build editable approach tracks after placing the station. The approach elevations follow the ground where possible, subject to a grade limit and the station's fixed elevation. Earthworks may still be needed on steep terrain. The placement preview shows the station only in this mode. With the checkbox off, the full native approach preview remains available. If the game rejects a post-placement proposal, the station remains in place and the failure is logged in the game's stdout log.
+Check **Follow terrain** to build editable approach tracks after placing the station. The planner uses the selected track template's build, curve and shape slope limits to follow sampled ground elevations. Station ends remain fixed, and steep terrain may require earthworks. The placement preview shows the station only in this mode. With the checkbox off, the full native approach preview remains available. If the game rejects a post-placement proposal, the station remains in place and the failure is logged in the game's stdout log.
 
 TF3 uses path-based reservations. [Official railway signals manual](https://wiki.transportfever3.com/doku.php?id=gamemanual:infrastructure:railwaysignals) and [Urban Games development blog](https://www.transportfever3.com/news/dev-blog-episode-5-highlights/).
 

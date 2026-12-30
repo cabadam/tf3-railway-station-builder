@@ -1,6 +1,5 @@
 local approaches=require "cabad_mixed_station::/mixed_station/approaches.lua"
 local terrain={}
-local maxChordGrade=0.02 -- With level end tangents, the cubic reaches at most 3% grade.
 local function key(p) return string.format("%.3f,%.3f",p[1],p[2]) end
 local function distance(a,b) return math.sqrt((b[1]-a[1])^2+(b[2]-a[2])^2) end
 local function world(transform,p)
@@ -40,7 +39,8 @@ function terrain.prepare(params,transform)
     for i=1,#plan.list.edges,2 do
         local a,ta=plan.list.edges[i][1],plan.list.edges[i][2]
         local b,tb=plan.list.edges[i+1][1],plan.list.edges[i+1][2]
-        local count=math.max(1,math.ceil(distance(a,b)/80))
+        -- Sample hills between the station and the outer ends, including on long straights.
+        local count=math.max(1,math.ceil(distance(a,b)/20))
         for j=0,count-1 do
             local p,dp=sample(a,b,ta,tb,j/count)
             local q,dq=sample(a,b,ta,tb,(j+1)/count)
@@ -51,7 +51,15 @@ function terrain.prepare(params,transform)
 end
 -- Grade-constrained ground profile. Fixed station ends are level anchors.
 -- Propagate their height bounds, then lower peaks until adjacent nodes meet the grade limit.
-function terrain.profile(graph,anchors,heightAt)
+function terrain.profile(graph,anchors,heightAt,template)
+    local build,curve,shape=template and template.maxSlopeBuild,template and template.maxSlope,template and template.maxSlopeShape
+    if type(build)~="number" or type(curve)~="number" or build<=0 or curve<=0 then
+        return nil,"Track template has no usable slope limits"
+    end
+    -- Level end tangents produce a cubic with a peak grade 1.5 times
+    -- its chord grade. Respect both the build and resulting-curve limits.
+    local maxChordGrade=math.min(build,curve/1.5)
+    if type(shape)=="number" and shape>0 then maxChordGrade=math.min(maxChordGrade,shape/1.5) end
     local lo,hi,z={},{},{}
     for i,node in ipairs(graph.nodes) do
         local anchor=anchors[i]
@@ -118,10 +126,21 @@ function terrain.findAnchors(graph)
     return found
 end
 function terrain.build(graph,anchors,player)
+    local templateId=api.res.streetTemplateRep.find(graph.resource)
+    if templateId<0 then return nil,"Could not find approach track template" end
+    local template=api.res.streetTemplateRep.get(templateId)
+    local ground={}
     local heights,err=terrain.profile(graph,anchors,function(x,y)
-        return api.engine.terrain.getHeightAt(api.type.Vec2f.new(x,y))
-    end)
+        local height=api.engine.terrain.getHeightAt(api.type.Vec2f.new(x,y))
+        ground[key({x,y})]=height
+        return height
+    end,template)
     if not heights then return nil,err end
+    local maxGap=0
+    for i,node in ipairs(graph.nodes) do
+        local height=ground[key(node.position)]
+        if height then maxGap=math.max(maxGap,math.abs(height-heights[i])) end
+    end
     local proposal=api.type.SimpleProposal.new()
     local nodes,edges,ids,positions={},{},{},{}
     local function vec(p) return api.type.Vec3f.new(p[1],p[2],p[3]) end
@@ -137,9 +156,6 @@ function terrain.build(graph,anchors,player)
             nodes[#nodes+1]=entry
         end
     end
-    local templateId=api.res.streetTemplateRep.find(graph.resource)
-    if templateId<0 then return nil,"Could not find approach track template" end
-    local template=api.res.streetTemplateRep.get(templateId)
     for i,e in ipairs(graph.edges) do
         local segment=api.type.SegmentAndEntity.new()
         segment.entity=-#nodes-i
@@ -159,7 +175,7 @@ function terrain.build(graph,anchors,player)
     context.player=player
     context.checkTerrainAlignment=true
     context.cleanupStreetGraph=true
-    return {proposal=proposal,context=context,positions=positions}
+    return {proposal=proposal,context=context,positions=positions,maxGroundGap=maxGap}
 end
 function terrain.adjustSignalHeights(graph,positions,signals)
     for _,signal in ipairs(signals) do

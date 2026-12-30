@@ -233,7 +233,7 @@ function data()
                     terrain.adjustSignalHeights(job.graph,result.positions,job.signals)
                     api.cmd.sendCommand(api.cmd.makeWorldBuildProposalCmd(result.proposal,result.context,false,true),function(_,success)
                         if not success then message("Game refused terrain approaches; the station remains built"); return end
-                        message("Placed "..#job.graph.edges.." editable terrain approach segments")
+                        message(string.format("Placed %d editable terrain approach segments (max sampled ground gap %.1f m)",#job.graph.edges,result.maxGroundGap))
                         if #job.signals>0 then
                             local current=guiState:get() or {}
                             current.jobs=current.jobs or {}

@@ -1,5 +1,17 @@
 local approaches=require "cabad_mixed_station::/mixed_station/approaches.lua"
 local terrain=require "cabad_mixed_station::/mixed_station/terrain_approaches.lua"
+local limits={maxSlopeBuild=0.085,maxSlope=0.13,maxSlopeShape=0.16}
+do
+    local graph={nodes={{position={0,0,0}},{position={20,0,0}},{position={40,0,0}}},
+        edges={{a=1,b=2},{a=2,b=3}}}
+    local z=assert(terrain.profile(graph,{[1]={position={0,0,0}}},function(x)return x*0.03 end,limits))
+    assert(math.abs(z[3]-1.2)<0.001,"A 3% hillside should be followed")
+    local steep=assert(terrain.profile(graph,{[1]={position={0,0,0}}},function(x)return x*0.2 end,limits))
+    assert(math.abs(steep[3]-3.4)<0.001,"Grade must respect the selected template")
+    local slow=assert(terrain.profile(graph,{[1]={position={0,0,0}}},function(x)return x*0.2 end,{maxSlopeBuild=0.02,maxSlope=0.03}))
+    assert(math.abs(slow[3]-0.8)<0.001,"Different templates must produce different limits")
+    assert(not terrain.profile(graph,{},function()return 0 end,{}))
+end
 local function vec(x,y,z) return {x=x,y=y,z=z} end
 api={type={Vec3f={new=vec}}}
 local transform={transformPosition=function(_,p) return vec(100-p.y,200+p.x,p.z+10) end}
@@ -27,12 +39,12 @@ for turn=1,2 do for fan=1,3 do for runout=1,2 do
         if n.anchor then anchors[i]={id=1000+i,position=n.position}; count=count+1 end
     end
     assert(count>0)
-    local heights=assert(terrain.profile(graph,anchors,function(x,y) return 10+0.3*math.sin(x/20)*y end))
+    local heights=assert(terrain.profile(graph,anchors,function(x,y) return 10+0.3*math.sin(x/20)*y end,limits))
     for i,a in pairs(anchors) do assert(math.abs(heights[i]-a.position[3])<0.001) end
     for _,e in ipairs(graph.edges) do
         local a,b=graph.nodes[e.a].position,graph.nodes[e.b].position
         local d=math.sqrt((a[1]-b[1])^2+(a[2]-b[2])^2)
-        assert(math.abs(heights[e.a]-heights[e.b])<=0.02001*d,"Grade exceeded")
+        assert(math.abs(heights[e.a]-heights[e.b])<=0.08501*d,"Grade exceeded")
     end
     local function node() return {comp={}} end
     api.type.NodeAndEntity={new=node}; api.type.SegmentAndEntity={new=node}
@@ -41,7 +53,7 @@ for turn=1,2 do for fan=1,3 do for runout=1,2 do
     api.type.enum={BaseEdgeType={NORMAL=0},RoadType={TRACK=1}}
     api.type.Vec2f={new=vec}
     api.engine={terrain={getHeightAt=function(p)return 10+p.x/30 end}}
-    api.res={streetTemplateRep={find=function()return 1 end,get=function()return {streetStyle="style",laneConfigs={}} end}}
+    api.res={streetTemplateRep={find=function()return 1 end,get=function()return {streetStyle="style",laneConfigs={},maxSlopeBuild=0.085,maxSlope=0.13,maxSlopeShape=0.16} end}}
     local result=assert(terrain.build(graph,anchors,1))
     assert(#result.proposal.streetProposal.edgesToAdd==#graph.edges)
     local used={}
