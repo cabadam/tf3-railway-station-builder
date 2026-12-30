@@ -1,3 +1,13 @@
-{"modId":"cabad_mixed_station","revision":3,"severityAdd":"None","severityRemove":"Warning","cosmetic":false,"visible":true,"dependencies":null,"incompatibilities":null}
-
-
+{
+  "modId": "cabad_mixed_station",
+  "revision": 4,
+  "severityAdd": "None",
+  "severityRemove": "Warning",
+  "cosmetic": false,
+  "visible": true,
+  "dependencies": null,
+  "incompatibilities": null,
+  "postRunScript": {
+    "fileName": "cabad_mixed_station::/mixed_station/compatibility.script@postRunFn"
+  }
+}

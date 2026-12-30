@@ -1,0 +1,3 @@
+const fs=require('node:fs'); const {lua,lauxlib,lualib,to_luastring,to_jsstring}=require('fengari');const L=lauxlib.luaL_newstate();lualib.luaL_openlibs(L);const root='build/cabad_mixed_station/content/mixed_station/';function run(s){if(lauxlib.luaL_dostring(L,to_luastring(s))!==lua.LUA_OK)throw Error(to_jsstring(lua.lua_tostring(L,-1)));}for(const name of ['layout','approaches','resources'])run('package.preload["cabad_mixed_station::/mixed_station/'+name+'.lua"]=function() '+fs.readFileSync(root+name+'.lua','utf8')+' end');run(fs.readFileSync('tests/native-mocks.lua','utf8'));run(fs.readFileSync(root+'native_station.script.lua','utf8'));run(fs.readFileSync('tests/native-slot-test.lua','utf8'));
+
+

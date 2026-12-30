@@ -58,6 +58,7 @@ function layout.create(params)
     local moduleTrack = "::/trainstation___/infrastructure/track/" .. trackName .. "/" .. trackName .. (wire and "_catenary" or "") .. ".street_template"
     -- Existing stations keep the previous length index; the new menu adds 80 m at the start.
     local length = lengths[params.ms_platform_length or ((params.ms_length or 3) + 1)]
+    if type(params.ms_length_m)=="number" and params.ms_length_m>=40 and params.ms_length_m<=1960 and params.ms_length_m%40==0 then length=params.ms_length_m/40 end
     local first = -math.floor((length-1)/2)
     local last = first + length - 1
     for _, column in ipairs(columns) do
@@ -77,14 +78,15 @@ function layout.create(params)
     end
     local hasPassenger = count(params, "passenger") > 0
     local hasCargo = #terminals > count(params, "passenger")
-    if hasPassenger then modules[3400000] = base .. "main_building_1_era_" .. stationEra .. ".module" end
+    if hasPassenger then modules[3400000+(length==1 and hasCargo and -20 or 0)] = base .. "main_building_1_era_" .. stationEra .. ".module" end
     if hasCargo then
         -- Separate access buildings along the same exterior platform.
-        modules[3400000 + (hasPassenger and 40 or 0)] = base .. "main_building_1_cargo.module"
+        modules[3400000 + (hasPassenger and length>1 and 40 or 0)] = base .. "main_building_1_cargo.module"
     end
     return { modules = modules, columns = columns, terminals = terminals, first = first, last = last,
         trackResource = trackResource, wire = wire }
 end
 return layout
+
 
 

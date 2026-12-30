@@ -2,8 +2,24 @@ local approaches = {}
 local layout = require "cabad_mixed_station::/mixed_station/layout.lua"
 local function point(x, y) return {x,y,0} end
 local function edge(list,a,b,ta,tb)
-    list.edges[#list.edges+1] = {a,ta}
-    list.edges[#list.edges+1] = {b,tb}
+    local function magnitude(p) return math.sqrt(p[1]^2+p[2]^2) end
+    local size=math.max(magnitude({b[1]-a[1],b[2]-a[2]}),magnitude(ta),magnitude(tb))
+    local count=math.max(1,math.ceil(size/120))
+    local function sample(t)
+        local t2,t3=t*t,t*t*t
+        local p,d={},{}
+        for k=1,3 do
+            p[k]=(2*t3-3*t2+1)*a[k]+(t3-2*t2+t)*ta[k]+(-2*t3+3*t2)*b[k]+(t3-t2)*tb[k]
+            d[k]=((6*t2-6*t)*a[k]+(3*t2-4*t+1)*ta[k]+(-6*t2+6*t)*b[k]+(3*t2-2*t)*tb[k])/count
+        end
+        return p,d
+    end
+    for i=0,count-1 do
+        local p,dp=sample(i/count)
+        local q,dq=sample((i+1)/count)
+        list.edges[#list.edges+1]={p,dp}
+        list.edges[#list.edges+1]={q,dq}
+    end
     return #list.edges-1
 end
 local function straight(list,a,b)
@@ -24,9 +40,11 @@ local function newList(resource)
     return {type="TRACK",params={type=resource},edges={},snapNodes={},tag2nodes={},alignTerrain=true}
 end
 local function settings(params)
-    local compact = params.ms_fan == 2
-    return {compact=compact, radius=compact and 60 or 80, minRun=compact and 30 or 50,
-        switchGap=compact and 20 or 30, bendRadius=compact and (params.trackType==3 and 80 or 65) or (params.trackType==3 and 120 or 85)}
+    local balanced=params.ms_fan==2
+    local compact=params.ms_fan==3
+    return {compact=compact,balanced=balanced, radius=compact and 58 or balanced and 60 or 80, convergingRadius=compact and 58 or balanced and 70 or 85,
+        minRun=compact and 25 or balanced and 30 or 50, switchGap=compact and 16 or balanced and 20 or 30,
+        bendRadius=compact and (params.trackType==3 and 60 or 58) or balanced and (params.trackType==3 and 80 or 65) or (params.trackType==3 and 120 or 85)}
 end
 local function runFor(style,shift,minimum)
     return math.max(minimum or style.minRun,math.sqrt(6*style.radius*shift))
@@ -52,7 +70,7 @@ local function connectFan(list,coordinates,wanted,world,along,style,extraSide)
             for i=1,#group-1,2 do widest=math.max(widest,group[i+1]-group[i]) end
         end
         if done then break end
-        local run=runFor(style,widest*(style.compact and 0.5 or 1))
+        local run=runFor(style,widest*((style.compact or style.balanced) and 0.5 or 1))
         for index,group in ipairs(partitions) do
             local nextGroup={}
             for i=1,#group,2 do
@@ -105,6 +123,90 @@ local function connectFan(list,coordinates,wanted,world,along,style,extraSide)
         for _,branch in ipairs(branches) do roots[#roots+1]=branch.x end
     end
     return {roots=roots,depth=depth}
+end
+-- A converging fan shifts the whole group towards its final mainline while the binary branches merge.
+-- Unlike serial fan stages plus an outer S-bend, all lateral motion shares the same longitudinal distance.
+local function convergingFans(list,services,world,style)
+    local partitions={}
+    local low,high=math.huge,-math.huge
+    for _,service in ipairs(services) do
+        table.sort(service.coordinates)
+        if #service.coordinates<service.wanted then return nil end
+        low=math.min(low,service.coordinates[1]); high=math.max(high,service.coordinates[#service.coordinates])
+        service.partitions={}
+        for i=1,service.wanted do
+            local nodes={}
+            for j=math.floor((i-1)*#service.coordinates/service.wanted)+1,math.floor(i*#service.coordinates/service.wanted) do
+                nodes[#nodes+1]={mean=service.coordinates[j],weight=1,t=0}
+            end
+            local p={nodes=nodes,service=service,first=nodes[1].mean}
+            partitions[#partitions+1]=p; service.partitions[#service.partitions+1]=p
+        end
+    end
+    table.sort(partitions,function(a,b)return a.first<b.first end)
+    local middle=(low+high)/2
+    local segments,maxStages={},1
+    local function shrink(t) return 1-3*t*t+2*t*t*t end
+    local function slope(t) return -6*t+6*t*t end
+    for index,p in ipairs(partitions) do
+        p.target=middle+(index-(#partitions+1)/2)*5
+        local levels=math.max(1,math.ceil(math.log(#p.nodes)/math.log(2)))
+        maxStages=math.max(maxStages,levels)
+        local nodes=p.nodes
+        for stage=1,levels do
+            local nextNodes={}
+            for i=1,#nodes,2 do
+                local a,b=nodes[i],nodes[i+1]
+                local weight=a.weight+(b and b.weight or 0)
+                local mean=(a.mean*a.weight+(b and b.mean*b.weight or 0))/weight
+                local n={mean=mean,weight=weight,t=stage/levels}
+                for _,previous in ipairs(b and {a,b} or {a}) do
+                    local dt=n.t-previous.t
+                    segments[#segments+1]={t0=previous.t,t1=n.t,
+                        x0=p.target+shrink(previous.t)*(previous.mean-p.target),
+                        x1=p.target+shrink(n.t)*(n.mean-p.target),
+                        dx0=slope(previous.t)*(previous.mean-p.target)*dt,
+                        dx1=slope(n.t)*(n.mean-p.target)*dt}
+                end
+                nextNodes[#nextNodes+1]=n
+            end
+            nodes=nextNodes
+        end
+    end
+    local length=math.max(maxStages*24,math.sqrt(6*style.convergingRadius*(high-low)/2))
+    -- Fit the continuous cubic curves to the chosen radius using their actual curvature.
+    for _=1,20 do
+        local peak=0
+        for _,e in ipairs(segments) do
+            local dy=length*(e.t1-e.t0)
+            for i=0,12 do
+                local t=i/12
+                local dx=(6*t*t-6*t)*e.x0+(3*t*t-4*t+1)*e.dx0+(-6*t*t+6*t)*e.x1+(3*t*t-2*t)*e.dx1
+                local ddx=(12*t-6)*e.x0+(6*t-4)*e.dx0+(-12*t+6)*e.x1+(6*t-2)*e.dx1
+                local curvature=math.abs(ddx*dy)/(dx*dx+dy*dy)^1.5
+                peak=math.max(peak,curvature)
+            end
+        end
+        if peak*style.convergingRadius<=1 then break end
+        length=length*math.max(1.02,math.sqrt(peak*style.convergingRadius)*1.01)
+    end
+    local origin=world(0,0)
+    local function direction(dx,dy)
+        local p=world(dx,dy)
+        return point(p[1]-origin[1],p[2]-origin[2])
+    end
+    for _,e in ipairs(segments) do
+        local dy=length*(e.t1-e.t0)
+        edge(list,world(e.x0,e.t0*length),world(e.x1,e.t1*length),direction(e.dx0,dy),direction(e.dx1,dy))
+    end
+    local groups={}
+    for _,service in ipairs(services) do
+        local roots={}
+        for _,p in ipairs(service.partitions) do roots[#roots+1]=p.target end
+        table.sort(roots)
+        groups[#groups+1]={roots=roots,depth=length}
+    end
+    return groups
 end
 local function signal(signals,position,heading,oneWay,kind)
     signals[#signals+1]={position=position,heading=heading,oneWay=oneWay,kind=kind}
@@ -246,11 +348,22 @@ function approaches.build(params,plan,ends)
             end
             local passengerSide
             if #cargo>0 and #passenger>0 then passengerSide=passenger[1]<cargo[1] and -1 or 1 end
-            local groups={}
-            local cargoFan=connectFan(list,cargo,math.max(1,math.min(4,params.ms_lines or 1)),world,along,style,passengerSide and -passengerSide)
-            local passengerFan=connectFan(list,passenger,math.max(1,math.min(4,params.ms_passenger_lines or 1)),world,along,style,passengerSide)
-            if cargoFan then groups[#groups+1]=cargoFan end
-            if passengerFan then groups[#groups+1]=passengerFan end
+            local cargoCount=math.max(1,math.min(4,params.ms_lines or 1))
+            local passengerCount=math.max(1,math.min(4,params.ms_passenger_lines or 1))
+            local groups
+            if style.compact or #cargo>8 or #passenger>8 then
+                local services={}
+                if #cargo>0 then services[#services+1]={coordinates=cargo,wanted=cargoCount} end
+                if #passenger>0 then services[#services+1]={coordinates=passenger,wanted=passengerCount} end
+                groups=convergingFans(list,services,world,style)
+            end
+            if not groups then
+                groups={}
+                local cargoFan=connectFan(list,cargo,cargoCount,world,along,style,passengerSide and -passengerSide)
+                local passengerFan=connectFan(list,passenger,passengerCount,world,along,style,passengerSide)
+                if cargoFan then groups[#groups+1]=cargoFan end
+                if passengerFan then groups[#groups+1]=passengerFan end
+            end
             finish(list,groups,world,along,style,params,sign,curved,(plan.last-plan.first+1)*40,signals)
         end
     end
@@ -261,9 +374,7 @@ function approaches.build(params,plan,ends)
     end
     return list,signals
 end
-function approaches.signalPlan(params)
-    local plan=layout.create(params)
-    if not plan then return {} end
+local function planEnds(plan)
     local ends={[-1]={},[1]={}}
     for _,terminal in ipairs(plan.terminals) do
         for _,sign in ipairs({-1,1}) do
@@ -271,8 +382,30 @@ function approaches.signalPlan(params)
             ends[sign][#ends[sign]+1]={x=terminal.i*5,y=y,passenger=terminal.kind=="passenger"}
         end
     end
-    local _,signals=approaches.build(params,plan,ends)
+    return ends
+end
+function approaches.signalPlan(params)
+    local plan=layout.create(params)
+    if not plan then return {} end
+    local _,signals=approaches.build(params,plan,planEnds(plan))
     return signals
+end
+function approaches.buildSeparate(params,plan)
+    local ends=planEnds(plan)
+    local list=approaches.build(params,plan,ends)
+    list.freeNodes={}
+    for i=1,#list.edges do list.freeNodes[i]=i-1 end
+    -- Both the station-facing ends and the mainline ends are normal snap points.
+    for _,sign in ipairs({-1,1}) do
+        for _,terminal in ipairs(ends[sign]) do
+            for i,node in ipairs(list.edges) do
+                if math.abs(node[1][1]-terminal.x)<0.01 and math.abs(node[1][2]-terminal.y)<0.01 then
+                    list.snapNodes[#list.snapNodes+1]=i-1; break
+                end
+            end
+        end
+    end
+    return list
 end
 function approaches.add(result,params)
     local plan=layout.create(params)
@@ -303,5 +436,7 @@ function approaches.add(result,params)
     end
 end
 return approaches
+
+
 
 

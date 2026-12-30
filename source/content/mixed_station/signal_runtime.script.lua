@@ -134,15 +134,21 @@ function data()
                 if not proposal or not proposal.toAdd then return end
                 local state=guiState:get() or {}
                 state.jobs=state.jobs or {}
+                local approachPresent=false
                 for _,con in ipairs(proposal.toAdd) do
-                    if type(con.fileName)=="string" and con.fileName:find("mixed_station/mixed_station.con",1,true) then
-                        local params=con.construction and con.construction.params
-                        if params and (params.ms_signals or 1)>1 then
-                            local signals=worldSignals(params,con.transf)
-                            if #signals>0 then
-                                state.jobs[#state.jobs+1]={signals=signals,tries=0,ready=0}
-                            end
-                        end
+                    if type(con.fileName)=="string" and con.fileName:find("mixed_station/approach_tracks.con",1,true) then approachPresent=true end
+                end
+                local rebuilding=type(proposal.old2new)=="table" and next(proposal.old2new)~=nil
+                for _,con in ipairs(proposal.toAdd) do
+                    local name=type(con.fileName)=="string" and con.fileName or ""
+                    local isApproach=name:find("mixed_station/approach_tracks.con",1,true)
+                    local isStation=name:find("mixed_station/mixed_station.con",1,true)
+                    local params=con.construction and con.construction.params
+                    -- Station module edits must not recreate approach signals the player has customized.
+                    local queue=isApproach or (isStation and not approachPresent and not rebuilding)
+                    if queue and params and (params.ms_signals or 1)>1 then
+                        local signals=worldSignals(params,con.transf)
+                        if #signals>0 then state.jobs[#state.jobs+1]={signals=signals,tries=0,ready=0} end
                     end
                 end
                 guiState:set(state)
@@ -179,4 +185,6 @@ function data()
         end,
     }
 end
+
+
 
