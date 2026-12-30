@@ -28,15 +28,6 @@ local function straight(list,a,b)
     if length < 0.01 then return end
     return edge(list,a,b,point(dx,dy),point(dx,dy))
 end
-local function snapAt(list,p)
-    for i=#list.edges,1,-1 do
-        local q=list.edges[i][1]
-        if math.abs(q[1]-p[1])+math.abs(q[2]-p[2])<0.01 then
-            list.snapNodes[#list.snapNodes+1]=i-1
-            return
-        end
-    end
-end
 local function newList(resource)
     return {type="TRACK",params={type=resource},edges={},snapNodes={},tag2nodes={},alignTerrain=true}
 end
@@ -276,9 +267,11 @@ local function finish(list,groups,world,along,style,params,sign,curved,platformL
             local outgoing=(rank>math.floor(count/2))==(sign==1)
             if params.ms_signal_side==2 then outgoing=not outgoing end
             -- An inbound signal needs a short straight before the first switch.
-            -- Outbound tracks end at the fan, ready to snap to the player's line.
+            -- Snap nodes must be dead ends, never the switch at the fan boundary.
+            -- A short outbound stub gives the game a unique edge to snap.
             if oneWay and outgoing then
-                snapAt(list,world(line.x,depth))
+                local endpoint=straight(list,world(line.x,depth),world(line.x,depth+5))
+                list.snapNodes[#list.snapNodes+1]=endpoint
             else
                 local endpoint=straight(list,world(line.x,depth),world(line.x,depth+12))
                 list.snapNodes[#list.snapNodes+1]=endpoint

@@ -42,6 +42,10 @@ for turn=1,2 do for lines=1,4 do for passenger=1,4 do for fan=1,2 do for mode=1,
     for i=1,#list.edges,2 do
         for j=i,i+1 do local k=key(list.edges[j][1]); degree[k]=(degree[k] or 0)+1; assert(degree[k]<=3) end
     end
+    for _,index in ipairs(list.snapNodes) do
+        local p=list.edges[index+1][1]
+        assert(degree[key(p)]==1,"Snap node must have exactly one incident track")
+    end
     local entries,outgoing,platform,platformOneWay=0,0,0,0
     for _,s in ipairs(signals) do
         if s.kind=="entry" then entries=entries+1; assert(s.oneWay==(direction==2))
